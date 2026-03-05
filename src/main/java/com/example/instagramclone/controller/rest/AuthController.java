@@ -6,6 +6,7 @@ import com.example.instagramclone.domain.member.dto.request.LoginRequest;
 import com.example.instagramclone.domain.member.dto.request.SignUpRequest;
 import com.example.instagramclone.domain.member.dto.response.AuthTokens;
 import com.example.instagramclone.domain.member.dto.response.DuplicateCheckResponse;
+import com.example.instagramclone.domain.member.dto.response.LoginResponse;
 import com.example.instagramclone.domain.member.dto.response.SignUpResponse;
 import com.example.instagramclone.domain.member.entity.Member;
 import com.example.instagramclone.service.AuthService;
@@ -33,7 +34,7 @@ public class AuthController {
     private final MemberService memberService;
     private final AuthService authService;
 
-    
+
     @PostMapping("/signup")
     public ResponseEntity<ApiResponse<SignUpResponse>> signUp(@RequestBody @Valid SignUpRequest signUpRequest) {
         memberService.signUp(signUpRequest);
@@ -54,11 +55,11 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    // TODO: [실습 5] AuthService를 활용하는 JWT 기반의 Stateless 로그인 API를 완성하세요.
+    // [실습 5] 통합 테스트 시연을 위한 Login API 엔드포인트 완성!
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<AuthTokens>> login(@RequestBody @Valid LoginRequest loginRequest) {
-        // Hint: authService.login() 결과물을 반환
-        return null;
+    public ResponseEntity<ApiResponse<LoginResponse>> login(@RequestBody @Valid LoginRequest loginRequest) {
+        LoginResponse response = authService.login(loginRequest);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @PostMapping("/logout")

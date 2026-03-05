@@ -2,6 +2,11 @@ package com.example.instagramclone.service;
 
 import com.example.instagramclone.domain.member.dto.request.LoginRequest;
 import com.example.instagramclone.domain.member.dto.response.AuthTokens;
+import com.example.instagramclone.domain.member.dto.response.LoginResponse;
+import com.example.instagramclone.domain.member.entity.Member;
+import com.example.instagramclone.exception.MemberErrorCode;
+import com.example.instagramclone.exception.MemberException;
+import com.example.instagramclone.exception.PostException;
 import com.example.instagramclone.repository.MemberRepository;
 import com.example.instagramclone.security.jwt.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
@@ -20,12 +25,38 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
 
-    public AuthTokens login(LoginRequest request) {
-        // TODO: [실습 3] TDD를 통해 로그인 비즈니스 로직을 완성하세요.
-        // Hint 1. request.username() (이메일, 전화번호, 닉네임) 으로 Member 조회
-        // Hint 2. 검색 실패 시 MemberException(INVALID_CREDENTIALS) 발생시켜야 함
-        // Hint 3. 비밀번호 검증 (passwordEncoder.matches) 실패 시 예외 발생시켜야 함
-        // Hint 4. 성공 시 jwtTokenProvider를 통해 Access, Refresh Token 발급 후 AuthTokens 반환
-        return null; // 처음엔 테스트 코드를 실패(Red)하게 만들기 위해 일부러 null 반환
+    @Transactional
+    public LoginResponse login(LoginRequest request) { // 반환 타입 변경!
+        // [Refactor] 정규식을 이용한 단일 쿼리 분기 처리 (성능 및 인덱스 최적화)
+        String loginId = request.username();
+        Member member;
+
+        if (loginId.contains("@")) {
+            // 이메일 형식
+            member = memberRepository.findByEmail(loginId)
+                    .orElseThrow(() -> new MemberException(MemberErrorCode.INVALID_CREDENTIALS));
+        } else if (loginId.matches("^[0-9\\-]+$")) {
+            // 전화번호 형식 (숫자와 하이픈만 포함)
+            member = memberRepository.findByPhone(loginId)
+                    .orElseThrow(() -> new MemberException(MemberErrorCode.INVALID_CREDENTIALS));
+        } else {
+            // 그 외: 유저네임
+            member = memberRepository.findByUsername(loginId)
+                    .orElseThrow(() -> new MemberException(MemberErrorCode.INVALID_CREDENTIALS));
+        }
+
+        // 비밀번호 검증
+        if (!passwordEncoder.matches(request.password(), member.getPassword())) {
+            throw new MemberException(MemberErrorCode.INVALID_CREDENTIALS);
+        }
+
+        // 토큰 발급
+        String accessToken = jwtTokenProvider.createAccessToken(member.getId(), member.getRole().name());
+        String refreshToken = jwtTokenProvider.createRefreshToken(member.getId());
+        member.updateRefreshToken(refreshToken);
+
+        // [Refactor] 프론트엔드 요구사항에 맞춘 풍부한 응답 DTO 반환
+        AuthTokens tokens = new AuthTokens(accessToken, refreshToken);
+        return LoginResponse.of(tokens, member);
     }
 }
